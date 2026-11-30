@@ -86,3 +86,8 @@ API for the Third Side magazine frontend (`../../third_side_frontend`, see its C
 - Seed from the FE mock JSON: `python manage.py seed_third_side [--mock-dir ../../third_side_frontend/app/lib/mock]`; `tests/test_seed_contract.py` diffs API output against those mocks.
 - Tests: `python manage.py test third_side` (set `ENVIRONMENT=local DEBUG=true ALLOWED_HOSTS=localhost SECRET_KEY=...`).
 - Env: `THIRD_SIDE_FE_URL` (reset links), `CORS_ALLOW_ALL_ORIGINS`/`CORS_EXTRA_ORIGINS`, `THIRD_SIDE_SEND_EMAIL` (password-reset mail; the global `SEND_EMAIL` belongs to the festival apps), `BREVO_API_KEY`.
+
+## Releases
+
+- **R0** (git tag `R0`): state of `production` before the new identity (brand refresh). The same tag exists in the Third Side FE web (`third-side-frontend`, `main`) and FE Admin (`third-side-admin`, `main`) repos; the three together are the R0 set. Compare with `git diff R0..HEAD`.
+- The brand refresh is mostly FE. BE side: certificate templates load `{{ site_url }}/logo-wordmark.svg`, which the FE now serves as the new bilingual lockup (ink); keep that filename in step.
