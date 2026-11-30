@@ -9,6 +9,31 @@ from third_side.services.media_urls import content_to_keys, content_to_urls
 logger = logging.getLogger(__name__)
 
 
+EXCERPT_LENGTH = 160
+
+
+def lexical_excerpt(content, limit=EXCERPT_LENGTH):
+    """Plain-text opening of a Lexical document, cut at a word boundary."""
+    parts = []
+
+    def walk(node):
+        if not isinstance(node, dict):
+            return
+        text = node.get('text')
+        if isinstance(text, str):
+            parts.append(text)
+        for child in node.get('children') or []:
+            walk(child)
+
+    walk((content or {}).get('root') if isinstance(content, dict) else None)
+    text = ' '.join(' '.join(parts).split())
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    space = cut.rfind(' ')
+    return (cut[:space] if space > limit - 30 else cut).rstrip() + '…'
+
+
 def _text_node(text):
     return {
         'mode': 'normal',
@@ -142,9 +167,16 @@ def sync_translations(article, doc):
                 defaults[field] = (values[locale] or '').strip()
         try:
             with transaction.atomic():
-                ArticleTranslation.objects.update_or_create(
+                translation, _ = ArticleTranslation.objects.update_or_create(
                     article=article, locale=locale, defaults=defaults
                 )
+                # The excerpt is Django-side: derive it from the text while it is
+                # blank so cards, meta tags and search snippets are never empty.
+                if not translation.excerpt:
+                    excerpt = lexical_excerpt(translation.content)
+                    if excerpt:
+                        translation.excerpt = excerpt
+                        translation.save(update_fields=['excerpt'])
         except IntegrityError:
             logger.warning(
                 'Translation slug %r/%s already used; skipped for article %s',
