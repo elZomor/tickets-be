@@ -10,7 +10,7 @@ from third_side.models import (
     Tag,
 )
 from third_side.models.Article import ArticleStatus
-from third_side.services.translations import sync_translations
+from third_side.services.translations import lexical_excerpt, sync_translations
 
 
 def lexical(text):
@@ -229,3 +229,54 @@ class TranslationSaveTests(APITestCase):
         data = self.client.get('/third_side/articles/by-slug/title-4?lang=en').data
         self.assertEqual(data['body'], lexical('en'))
         self.assertEqual(data['languages']['missing'], [])
+
+
+class ExcerptTests(APITestCase):
+    def test_lexical_excerpt_cuts_at_a_word_boundary(self):
+        text = ' '.join(['word'] * 80)
+        excerpt = lexical_excerpt(lexical(text))
+        self.assertTrue(excerpt.endswith('…'))
+        self.assertLessEqual(len(excerpt), 161)
+        self.assertNotIn('wor…', excerpt)
+
+    def test_lexical_excerpt_of_empty_or_short_content(self):
+        self.assertEqual(lexical_excerpt(None), '')
+        self.assertEqual(lexical_excerpt(lexical('short  text')), 'short text')
+
+    def test_sync_fills_a_blank_excerpt_and_keeps_an_existing_one(self):
+        category = Category.objects.create(name='Cinema', slug='cinema')
+        critic = Critic.objects.create(name='Sara')
+        article = Article.objects.create(
+            title='t', slug='t', category=category, critic=critic, original_language='ar'
+        )
+        doc = {
+            'title': {'ar': 'عنوان'},
+            'slug': {'ar': 'عنوان'},
+            'content': {'ar': lexical('نص المقال كله هنا')},
+        }
+        sync_translations(article, doc)
+        translation = ArticleTranslation.objects.get(article=article, locale='ar')
+        self.assertEqual(translation.excerpt, 'نص المقال كله هنا')
+        translation.excerpt = 'written by hand'
+        translation.save()
+        doc['content'] = {'ar': lexical('نص جديد')}
+        sync_translations(article, doc)
+        translation.refresh_from_db()
+        self.assertEqual(translation.excerpt, 'written by hand')
+
+    def test_article_card_exposes_updated_at(self):
+        category = Category.objects.create(name='Cinema', slug='cinema')
+        critic = Critic.objects.create(name='Sara')
+        article = Article.objects.create(
+            title='t',
+            slug='t',
+            category=category,
+            critic=critic,
+            status=ArticleStatus.PUBLISHED,
+            published_at=timezone.now(),
+        )
+        response = self.client.get('/third_side/articles/')
+        self.assertEqual(response.status_code, 200)
+        rows = response.json().get('results', response.json())
+        row = next(r for r in rows if r['id'] == article.pk)
+        self.assertIn('updated_at', row)

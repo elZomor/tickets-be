@@ -187,6 +187,7 @@ class ArticleReadSerializer(serializers.ModelSerializer):
             'status',
             'published_at',
             'created_at',
+            'updated_at',
             'via_website',
             'created_by',
             'is_hidden',
