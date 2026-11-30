@@ -275,7 +275,7 @@ class ExcerptTests(APITestCase):
             status=ArticleStatus.PUBLISHED,
             published_at=timezone.now(),
         )
-        response = self.client.get('/third_side/articles/')
+        response = self.client.get('/third_side/articles')
         self.assertEqual(response.status_code, 200)
         rows = response.json().get('results', response.json())
         row = next(r for r in rows if r['id'] == article.pk)
