@@ -25,6 +25,8 @@ class Category(models.Model):
     name_i18n = models.JSONField(default=dict, blank=True)
     tagline = models.JSONField(default=dict, blank=True)
     description = models.JSONField(default=dict, blank=True)
+    # 80-150 words of section copy shown under the hero (search and readers).
+    intro = models.JSONField(default=dict, blank=True)
     image = models.ImageField(
         upload_to=AsciiUploadTo('third_side/categories'), null=True, blank=True
     )

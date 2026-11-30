@@ -94,6 +94,9 @@ class _SectionWriteSerializer(serializers.ModelSerializer):
     def validate_description(self, value):
         return _clean_text_map(value, 'description')
 
+    def validate_intro(self, value):
+        return _clean_text_map(value, 'intro')
+
     def validate_image_url(self, value):
         return _image_key(value, self.Meta.model, 'image_url')
 
@@ -184,6 +187,7 @@ class CategoryWriteSerializer(_SectionWriteSerializer):
             'url_slug',
             'tagline',
             'description',
+            'intro',
             'image_url',
             'hero_image_url',
         ]
