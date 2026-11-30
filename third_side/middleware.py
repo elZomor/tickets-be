@@ -48,8 +48,16 @@ _NEVER = re.compile(r'/(like|read|similar-mine|mine)(/|$)')
 # crawler cannot fill Redis with unique keys and an unknown filter can never be
 # served a wrong cached body.
 _KEY_PARAMS = {
-    'lang', 'page', 'page_size', 'category', 'group', 'tag', 'critic',
-    'featured', 'festival', 'article',
+    'lang',
+    'page',
+    'page_size',
+    'category',
+    'group',
+    'tag',
+    'critic',
+    'featured',
+    'festival',
+    'article',
 }
 _MAX_BODY = 512 * 1024
 
@@ -57,7 +65,7 @@ _MAX_BODY = 512 * 1024
 def _cacheable_path(path: str) -> bool:
     if not path.startswith(_PREFIX):
         return False
-    rest = path[len(_PREFIX):]
+    rest = path[len(_PREFIX) :]
     root = rest.split('/', 1)[0]
     return root in _PUBLIC_ROOTS and not _NEVER.search(path)
 
@@ -80,9 +88,9 @@ class AnonymousReadCacheMiddleware:
             return self.get_response(request)
 
         query = '&'.join(f'{k}={v}' for k, v in sorted(request.GET.items()))
-        key = 'ts-read:' + hashlib.sha256(
-            f'{request.path}?{query}'.encode()
-        ).hexdigest()
+        key = (
+            'ts-read:' + hashlib.sha256(f'{request.path}?{query}'.encode()).hexdigest()
+        )
         try:
             hit = cache.get(key)
         except Exception:
