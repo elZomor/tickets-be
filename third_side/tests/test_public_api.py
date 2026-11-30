@@ -48,3 +48,23 @@ class PublicArticleApiTests(APITestCase):
     def test_write_requires_auth(self):
         response = self.client.post('/third_side/articles', {})
         self.assertEqual(response.status_code, 401)
+
+
+class CategoryIntroTests(APITestCase):
+    def test_intro_is_served_in_the_requested_language(self):
+        Category.objects.create(
+            name='Cinema',
+            slug='cinema',
+            intro={'ar': 'مقدمة القسم', 'en': 'Section intro'},
+        )
+        en = self.client.get('/third_side/category-pages/cinema?lang=en')
+        ar = self.client.get('/third_side/category-pages/cinema?lang=ar')
+        self.assertEqual(en.status_code, 200)
+        self.assertEqual(en.json()['category']['intro'], 'Section intro')
+        self.assertEqual(ar.json()['category']['intro'], 'مقدمة القسم')
+
+    def test_intro_defaults_to_empty(self):
+        Category.objects.create(name='Theater', slug='theater')
+        response = self.client.get('/third_side/category-pages/theater?lang=en')
+        self.assertEqual(response.json()['category']['intro'], '')
+

@@ -84,6 +84,7 @@ class CategoryReadSerializer(serializers.ModelSerializer):
     name = serializers.SerializerMethodField()
     tagline = serializers.SerializerMethodField()
     description = serializers.SerializerMethodField()
+    intro = serializers.SerializerMethodField()
     image = serializers.SerializerMethodField()
     hero_image = serializers.SerializerMethodField()
 
@@ -102,6 +103,7 @@ class CategoryReadSerializer(serializers.ModelSerializer):
             'url_slugs',
             'tagline',
             'description',
+            'intro',
             'image',
             'hero_image',
         ]
@@ -122,6 +124,9 @@ class CategoryReadSerializer(serializers.ModelSerializer):
 
     def get_description(self, obj) -> str:
         return localize(obj.description, _lang(self))
+
+    def get_intro(self, obj) -> str:
+        return localize(obj.intro, _lang(self))
 
     def get_image(self, obj) -> str | None:
         return _media_url(self, obj.image, obj.image_url)
