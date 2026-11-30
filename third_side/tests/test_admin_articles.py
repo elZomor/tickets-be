@@ -1,11 +1,13 @@
 import io
+import shutil
+import tempfile
 from datetime import timedelta
 
 from django.contrib.auth.models import Group
 from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import Image
 from django.utils import timezone
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 from rest_framework.test import APITestCase
 
 from third_side.i18n import slug_from_title
@@ -135,6 +137,21 @@ class AdminArticleTests(APITestCase):
 
 
 class MediaUploadTests(APITestCase):
+    # Uploads go to a throwaway folder, never the repo's media/ (which may not
+    # be writable, e.g. when it was created by a container).
+    @classmethod
+    def setUpClass(cls):
+        cls._media_root = tempfile.mkdtemp()
+        cls._media_override = override_settings(MEDIA_ROOT=cls._media_root)
+        cls._media_override.enable()
+        super().setUpClass()
+
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        cls._media_override.disable()
+        shutil.rmtree(cls._media_root, ignore_errors=True)
+
     @classmethod
     def setUpTestData(cls):
         cls.editor = ThirdSideUser.objects.create_user(

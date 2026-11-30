@@ -115,9 +115,7 @@ class CategoryReadSerializer(serializers.ModelSerializer):
         return localize(obj.url_slug, _lang(self), obj.slug)
 
     def get_url_slugs(self, obj) -> dict:
-        return {
-            code: localize(obj.url_slug, code, obj.slug) for code in LOCALES
-        }
+        return {code: localize(obj.url_slug, code, obj.slug) for code in LOCALES}
 
     def get_tagline(self, obj) -> str:
         return localize(obj.tagline, _lang(self))
