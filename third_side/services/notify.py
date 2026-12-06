@@ -32,6 +32,7 @@ PREFERENCE_OF = {
     NotificationType.NEW_LAB_PROGRAM: 'follows',
     NotificationType.LAB_REGISTRATION: 'status',
     NotificationType.NEW_CERTIFICATE: 'status',
+    NotificationType.WRITER_REQUEST: 'status',
 }
 
 PUSH_CHUNK = 500
@@ -131,6 +132,7 @@ def _coalesce(recipient_id, type, params, dedupe_key):
 FESTIVALS_SEGMENT = {'ar': 'فعاليات', 'en': 'events'}
 NOTIFICATIONS_SEGMENT = {'ar': 'الإشعارات', 'en': 'notifications'}
 PROFILE_SEGMENT = {'ar': 'ملفي-الشخصي', 'en': 'profile'}
+JOIN_WRITERS_SEGMENT = {'ar': 'انضم-للكتاب', 'en': 'join-writers'}
 
 
 def account_paths(segments):

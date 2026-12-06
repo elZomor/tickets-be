@@ -9,12 +9,13 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from third_side.auth import ThirdSideJWTAuthentication
-from third_side.i18n import LOCALE_CHOICES, clean_locale, localize, slugify_name
-from third_side.models import Article, Category, Critic, Media
+from third_side.i18n import LOCALE_CHOICES, clean_locale, localize
+from third_side.models import Article, Category, Media
 from third_side.models.Article import ArticleStatus
-from third_side.permissions import EmailVerified
+from third_side.permissions import EmailVerified, IsApprovedWriter
 from third_side.services.media_urls import file_url
 from third_side.services.translations import pick_locale, translation_map
+from third_side.services.writers import writer_for
 
 MIN_CONTENT = 100
 MAX_CONTENT = 50_000
@@ -142,20 +143,6 @@ class SubmissionSerializer(serializers.ModelSerializer):
         return localize(group.url_slug, self._lang(), group.slug) if group else None
 
 
-def _writer_for(user):
-    """The Critic profile a reader's submissions are filed under."""
-    critic = Critic.objects.filter(user=user).first()
-    if critic:
-        return critic
-    name = user.display_name
-    critic = Critic.objects.create(user=user, name=name)
-    base = slugify_name(name) or 'writer'
-    critic.name_i18n = {code: name for code, _ in LOCALE_CHOICES}
-    critic.slug_i18n = {code: f'{base}-{critic.pk}' for code, _ in LOCALE_CHOICES}
-    critic.save(update_fields=['name_i18n', 'slug_i18n'])
-    return critic
-
-
 class SubmissionsView(GenericAPIView):
     """POST: send an article for review. GET: the signed-in reader's own."""
 
@@ -164,9 +151,10 @@ class SubmissionsView(GenericAPIView):
     serializer_class = SubmissionSerializer
 
     def get_permissions(self):
-        # Reading your own submissions is open; sending one needs a verified email.
+        # Reading your own submissions is open; sending one needs a verified
+        # email and an approved writer request.
         if self.request.method == 'POST':
-            return [IsAuthenticated(), EmailVerified()]
+            return [IsAuthenticated(), EmailVerified(), IsApprovedWriter()]
         return [IsAuthenticated()]
 
     @property
@@ -206,7 +194,7 @@ class SubmissionsView(GenericAPIView):
                 title=data['title'],
                 slug=slug,
                 category=category,
-                critic=_writer_for(request.user),
+                critic=writer_for(request.user),
                 content=data['content'],
                 status=ArticleStatus.SUBMITTED,
                 original_language=data['language'],

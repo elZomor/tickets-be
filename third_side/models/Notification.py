@@ -13,6 +13,7 @@ class NotificationType(models.TextChoices):
     NEW_LAB_PROGRAM = 'new_lab_program', 'New Lab program'
     LAB_REGISTRATION = 'lab_registration', 'Lab registration status'
     NEW_CERTIFICATE = 'new_certificate', 'New certificate'
+    WRITER_REQUEST = 'writer_request', 'Writer request status'
 
 
 class Notification(models.Model):

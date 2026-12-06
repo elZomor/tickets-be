@@ -1,7 +1,14 @@
 from django.core.cache import cache
 from rest_framework.test import APITestCase
 
-from third_side.models import Article, Category, Critic, NavGroup, ThirdSideUser
+from third_side.models import (
+    Article,
+    Category,
+    Critic,
+    NavGroup,
+    ThirdSideUser,
+    WriterRequest,
+)
 from third_side.models.Article import ArticleStatus
 
 User = ThirdSideUser
@@ -20,8 +27,14 @@ class SubmissionTests(APITestCase):
             group=group,
             name_i18n={'ar': 'سينما', 'en': 'Cinema'},
         )
-        cls.user = User.objects.create_user('u@example.com', 'pw-12345678', name='Ali', email_verified=True)
-        cls.other = User.objects.create_user('o@example.com', 'pw-12345678', email_verified=True)
+        cls.user = User.objects.create_user(
+            'u@example.com', 'pw-12345678', name='Ali', email_verified=True
+        )
+        cls.other = User.objects.create_user(
+            'o@example.com', 'pw-12345678', email_verified=True
+        )
+        for user in (cls.user, cls.other):
+            WriterRequest.objects.create(user=user, bio='b' * 50, status='approved')
 
     def setUp(self):
         cache.clear()  # throttle counters live in the cache

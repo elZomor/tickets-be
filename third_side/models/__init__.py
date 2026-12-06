@@ -30,3 +30,4 @@ from .CertificateTemplate import *  # noqa:F401, F403
 from .LabProgram import *  # noqa:F401, F403
 from .LabRegistration import *  # noqa:F401, F403
 from .Certificate import *  # noqa:F401, F403
+from .WriterRequest import *  # noqa:F401, F403

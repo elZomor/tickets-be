@@ -23,6 +23,7 @@ from third_side.models import (
     Notification,
     Rating,
     Report,
+    WriterRequest,
 )
 from third_side.models.Article import ArticleStatus
 from third_side.models.Follow import FollowTarget
@@ -334,3 +335,18 @@ def purge_notifications():
     cutoff = timezone.now() - timedelta(days=READ_RETENTION_DAYS)
     deleted, _ = Notification.objects.filter(read_at__lt=cutoff).delete()
     return deleted
+
+
+@shared_task
+def notify_writer_request(request_id, new_status):
+    from third_side.services.notify import JOIN_WRITERS_SEGMENT, account_paths
+
+    request = WriterRequest.objects.filter(pk=request_id).first()
+    if request is None:
+        return
+    notify(
+        [request.user_id],
+        NotificationType.WRITER_REQUEST,
+        {'status': new_status, 'paths': account_paths(JOIN_WRITERS_SEGMENT)},
+        f'writer_request:{request.pk}:{new_status}',
+    )

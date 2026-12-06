@@ -7,7 +7,7 @@ from django.test import override_settings
 from rest_framework.test import APITestCase
 
 from third_side.models import ActivityLog, Article, Category, Critic
-from third_side.models import ThirdSideUser
+from third_side.models import ThirdSideUser, WriterRequest
 from third_side.tests.test_admin_articles import png_bytes
 
 MEDIA_ROOT = tempfile.mkdtemp()
@@ -33,8 +33,14 @@ class SubmissionImageTests(_MediaTestCase):
     @classmethod
     def setUpTestData(cls):
         Category.objects.create(name='Cinema', slug='cinema')
-        cls.reader = ThirdSideUser.objects.create_user('r@example.com', 'pw', email_verified=True)
-        cls.other = ThirdSideUser.objects.create_user('o@example.com', 'pw', email_verified=True)
+        cls.reader = ThirdSideUser.objects.create_user(
+            'r@example.com', 'pw', email_verified=True
+        )
+        cls.other = ThirdSideUser.objects.create_user(
+            'o@example.com', 'pw', email_verified=True
+        )
+        for user in (cls.reader, cls.other):
+            WriterRequest.objects.create(user=user, bio='b' * 50, status='approved')
         cls.editor = ThirdSideUser.objects.create_user(
             'e@example.com', 'pw', is_superuser=True
         )
@@ -108,7 +114,9 @@ class SubmissionImageTests(_MediaTestCase):
 class AvatarTests(_MediaTestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.reader = ThirdSideUser.objects.create_user('r@example.com', 'pw', email_verified=True)
+        cls.reader = ThirdSideUser.objects.create_user(
+            'r@example.com', 'pw', email_verified=True
+        )
 
     def post(self, file):
         return self.client.post(
