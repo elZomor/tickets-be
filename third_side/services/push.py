@@ -62,6 +62,10 @@ COPY = {
             'rejected': 'لم يتم قبول طلبك في «{title}»',
         },
         T.NEW_CERTIFICATE: 'شهادتك في «{title}» جاهزة',
+        T.WRITER_REQUEST: {
+            'approved': 'تمت الموافقة على طلب انضمامك إلى كتّاب الضلع الثالث',
+            'rejected': 'لم تتم الموافقة على طلب انضمامك إلى الكتّاب',
+        },
     },
     'en': {
         'site': 'Third Side',
@@ -96,6 +100,10 @@ COPY = {
             'rejected': 'Your application to “{title}” was not accepted',
         },
         T.NEW_CERTIFICATE: 'Your certificate for “{title}” is ready',
+        T.WRITER_REQUEST: {
+            'approved': 'Your request to join the Third Side writers was approved',
+            'rejected': 'Your request to join the writers was not approved',
+        },
     },
 }
 
@@ -146,6 +154,9 @@ def render(notification, lang):
         if isinstance(text, dict):
             text = text.get(params.get('status'), text['accepted'])
         body = text.format(title=title)
+    elif kind == T.WRITER_REQUEST:
+        text = copy[kind]
+        body = text.get(params.get('status'), text['approved'])
     else:
         body = copy[kind]
 

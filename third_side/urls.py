@@ -56,6 +56,8 @@ from third_side.views import (
     SignatureView,
     SignupView,
     SubmissionsView,
+    MyWriterRequestView,
+    WriterRequestViewSet,
     TermsDetailView,
     TermsVersionsView,
     TermsView,
@@ -78,6 +80,9 @@ router.register(r'notifications', NotificationViewSet, basename='notification-vi
 router.register(r'lab-programs', LabProgramViewSet, basename='lab-program-view')
 router.register(
     r'lab-registrations', LabRegistrationViewSet, basename='lab-registration-view'
+)
+router.register(
+    r'writer-requests', WriterRequestViewSet, basename='writer-request-view'
 )
 router.register(r'certificates', CertificateViewSet, basename='certificate-view')
 router.register(
@@ -106,6 +111,7 @@ urlpatterns = [
     path('media', MediaUploadView.as_view(), name='media-upload'),
     path('submissions', SubmissionsView.as_view(), name='submissions'),
     path('submissions/mine', SubmissionsView.as_view(), name='submissions-mine'),
+    path('writer-request', MyWriterRequestView.as_view(), name='writer-request'),
     path('about', AboutView.as_view(), name='about'),
     path('about/doc', AboutDocView.as_view(), name='about-doc'),
     path('footer', FooterView.as_view(), name='footer'),

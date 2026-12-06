@@ -64,6 +64,7 @@ ROLES = {
         *_crud('navgroup', *ALL),
         *_crud('tag', *ALL),
         *_crud('critic', *ALL),
+        *_crud('writerrequest', 'view', 'change'),
         *_crud('festival', *ALL),
         *_crud('festivalpost', *ALL),
         *_crud('labprogram', *ALL),

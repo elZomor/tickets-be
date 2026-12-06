@@ -444,6 +444,7 @@ class ProfileSerializer(serializers.ModelSerializer):
     avatar = serializers.SerializerMethodField()
     groups = serializers.SlugRelatedField(many=True, slug_field='name', read_only=True)
     permissions = serializers.SerializerMethodField()
+    writer_status = serializers.SerializerMethodField()
 
     class Meta:
         model = ThirdSideUser
@@ -461,8 +462,15 @@ class ProfileSerializer(serializers.ModelSerializer):
             'governorate',
             'bio',
             'newsletter_opt_in',
+            'writer_status',
         ]
         read_only_fields = fields
+
+    @staticmethod
+    def get_writer_status(obj) -> str:
+        from third_side.services.writers import writer_status
+
+        return writer_status(obj)
 
     @staticmethod
     def get_permissions(obj) -> list[str]:

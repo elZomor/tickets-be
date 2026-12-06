@@ -61,3 +61,21 @@ class EmailVerified(BasePermission):
     def has_permission(self, request, view):
         user = request.user
         return isinstance(user, ThirdSideUser) and user.can_contribute
+
+
+class IsApprovedWriter(BasePermission):
+    """Only approved writers send articles (services/writers.py).
+
+    The 403 carries `code: writer_not_approved` so the FE can point to the
+    join-the-writers request.
+    """
+
+    message = {
+        'detail': 'Ask to join the writers first',
+        'code': 'writer_not_approved',
+    }
+
+    def has_permission(self, request, view):
+        from third_side.services.writers import writer_status
+
+        return writer_status(request.user) == 'approved'

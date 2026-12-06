@@ -8,7 +8,7 @@ from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from rest_framework.test import APITestCase
 
-from third_side.models import ThirdSideUser
+from third_side.models import ThirdSideUser, WriterRequest
 from third_side.services import account_mail
 
 User = ThirdSideUser
@@ -140,8 +140,9 @@ class VerificationFlowTests(APITestCase):
         self.assertEqual(response.status_code, 401)
 
     def test_mail_failure_does_not_break_signup(self):
-        with mock.patch(MAIL, side_effect=RuntimeError('boom')), (
-            self.captureOnCommitCallbacks(execute=True)
+        with (
+            mock.patch(MAIL, side_effect=RuntimeError('boom')),
+            self.captureOnCommitCallbacks(execute=True),
         ):
             sign_up(self.client)
 
@@ -175,7 +176,12 @@ class GateAndProfileTests(APITestCase):
 
     def test_verified_passes_the_gate(self):
         auth = self.auth(verified=True)
-        response = self.client.post('/third_side/submissions', {}, format='json', **auth)
+        WriterRequest.objects.create(
+            user=User.objects.get(), bio='b' * 50, status='approved'
+        )
+        response = self.client.post(
+            '/third_side/submissions', {}, format='json', **auth
+        )
         self.assertEqual(response.status_code, 400)  # validation, not 403
 
     def test_staff_are_exempt(self):

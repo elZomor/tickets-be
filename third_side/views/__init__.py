@@ -62,3 +62,4 @@ from .LabViews import (  # noqa:F401
     MyCertificatesView,
     MyLabRegistrationsView,
 )
+from .WriterRequestViews import MyWriterRequestView, WriterRequestViewSet  # noqa:F401
