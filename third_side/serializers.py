@@ -2,7 +2,13 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 
-from third_side.i18n import LOCALES, RETIRED_LOCALES, slug_from_title, unique_slug
+from third_side.i18n import (
+    LOCALES,
+    RETIRED_LOCALES,
+    slug_from_title,
+    slugify_name,
+    unique_slug,
+)
 from third_side.models.FestivalPost import (
     IMAGE_TYPES,
     VIDEO_TYPES,
@@ -15,6 +21,7 @@ from third_side.services.translations import sync_translations
 from third_side.models import (
     ActivityLog,
     Article,
+    Category,
     Comment,
     Critic,
     FestivalPost,
@@ -30,10 +37,128 @@ from third_side.models.ModerationAction import STRIKE_ACTIONS
 from third_side.models.Report import ReportReason
 
 
-class CriticSerializer(serializers.ModelSerializer):
+MAX_CRITIC_BIO_CHARS = 4000
+
+
+class CriticWriteSerializer(serializers.ModelSerializer):
+    """A writer as the admin edits it (also GET critics/<id>/doc).
+
+    `name_i18n` / `bio_i18n` are {ar, en} maps; `name` is the fallback, set from
+    them. `photo_url` comes from POST media and is stored by key; it replaces
+    an uploaded `photo` file. URL segments (`slug_i18n`) follow the names, by
+    the frontend's writerSlug rule.
+    """
+
+    name = serializers.CharField(read_only=True)
+    photo_url = serializers.CharField(required=False, allow_blank=True)
+    main_category = serializers.SlugRelatedField(
+        slug_field='slug',
+        queryset=Category.objects.all(),
+        allow_null=True,
+        required=False,
+    )
+    slug_i18n = serializers.JSONField(read_only=True)
+    account = serializers.SerializerMethodField()
+    article_count = serializers.SerializerMethodField()
+
     class Meta:
         model = Critic
-        fields = ['id', 'name', 'bio', 'photo']
+        fields = [
+            'id',
+            'name',
+            'name_i18n',
+            'bio_i18n',
+            'slug_i18n',
+            'photo_url',
+            'main_category',
+            'account',
+            'article_count',
+        ]
+
+    def validate_name_i18n(self, value):
+        cleaned = _clean_text_map(value, 'name_i18n')
+        if not cleaned:
+            raise serializers.ValidationError('A name is required.')
+        for text in cleaned.values():
+            if len(text) > Critic._meta.get_field('name').max_length:
+                raise serializers.ValidationError('This name is too long.')
+        return cleaned
+
+    def validate_bio_i18n(self, value):
+        cleaned = _clean_text_map(value, 'bio_i18n')
+        if any(len(text) > MAX_CRITIC_BIO_CHARS for text in cleaned.values()):
+            raise serializers.ValidationError(
+                f'Ensure each bio has no more than {MAX_CRITIC_BIO_CHARS} characters.'
+            )
+        return cleaned
+
+    def validate_photo_url(self, value):
+        key = to_key(value.strip())
+        limit = Critic._meta.get_field('photo_url').max_length
+        if len(key) > limit:
+            raise serializers.ValidationError(
+                f'Ensure this field has no more than {limit} characters.'
+            )
+        return key
+
+    def validate(self, attrs):
+        names = attrs.get('name_i18n')
+        if names:
+            attrs['name'] = next(
+                names[code] for code in ('en', *LOCALES) if names.get(code)
+            )
+        elif self.instance is None:
+            raise serializers.ValidationError({'name_i18n': 'A name is required.'})
+        return attrs
+
+    def _save(self, critic, validated_data):
+        if 'photo_url' in validated_data:
+            critic.photo = None  # the picked image wins over an uploaded file
+        for field, value in validated_data.items():
+            setattr(critic, field, value)
+        critic.save()
+        if 'name_i18n' in validated_data:
+            critic.slug_i18n = _critic_slugs(critic)
+            critic.save(update_fields=['slug_i18n'])
+        return critic
+
+    def create(self, validated_data):
+        return self._save(Critic(), validated_data)
+
+    def update(self, instance, validated_data):
+        return self._save(instance, validated_data)
+
+    def get_account(self, obj):
+        if not obj.user_id:
+            return None
+        return {'email': obj.user.email, 'name': obj.user.display_name}
+
+    def get_article_count(self, obj) -> int:
+        return obj.articles.filter(deleted_at__isnull=True).count()
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get('request')
+        if instance.photo:
+            data['photo_url'] = file_url(instance.photo.name, request)
+        else:
+            data['photo_url'] = to_url(instance.photo_url, request) or ''
+        return data
+
+
+def _critic_slugs(critic):
+    """{locale: segment} from the names; another writer's segment gets -<id>."""
+    taken = set()
+    for slugs in Critic.objects.exclude(pk=critic.pk).values_list(
+        'slug_i18n', flat=True
+    ):
+        taken.update((slugs or {}).values())
+    slugs = {}
+    for code in LOCALES:
+        name = critic.name_i18n.get(code) or critic.name
+        base = slugify_name(name) or 'writer'
+        slugs[code] = base if base not in taken else f'{base}-{critic.pk}'
+    return slugs
 
 
 class ArticleSerializer(serializers.ModelSerializer):
@@ -48,6 +173,9 @@ class ArticleSerializer(serializers.ModelSerializer):
         queryset=ThirdSideUser.objects.with_perm('review_article'),
         allow_null=True,
         required=False,
+    )
+    critic = serializers.PrimaryKeyRelatedField(
+        queryset=Critic.objects.filter(deleted_at__isnull=True)
     )
     editor_name = serializers.SerializerMethodField()
     created_by = serializers.PrimaryKeyRelatedField(read_only=True)

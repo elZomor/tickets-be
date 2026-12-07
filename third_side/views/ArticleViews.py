@@ -1,6 +1,8 @@
+from django.db import transaction
 from django.db.models import Avg, Case, Count, F, IntegerField, Q, Value, When
 from django.http import Http404
-from rest_framework import mixins
+from django.utils import timezone
+from rest_framework import mixins, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
@@ -9,11 +11,14 @@ from rest_framework.viewsets import GenericViewSet
 
 from third_side.auth import ThirdSideJWTAuthentication
 from third_side.views.audit_mixin import AuditedMixin
+from third_side.models.ActivityLog import ActivityAction
+from third_side.services import audit
 from third_side.models import Article
 from third_side.models.Article import (
     AUTHOR_EDITABLE,
     AUTHOR_SETS,
     PUBLISH_STATUSES,
+    SOFT_DELETABLE,
     ArticleStatus,
     live_q,
 )
@@ -111,7 +116,8 @@ class ArticleViewSet(
             # Show scheduled articles whose time has come as published.
             promote_due_articles()
         queryset = (
-            Article.objects.select_related('category', 'critic', 'editor')
+            Article.objects.filter(deleted_at__isnull=True)
+            .select_related('category', 'critic', 'editor')
             .prefetch_related('translations', 'tags')
             .annotate(
                 rating_avg=Avg('ratings__value'),
@@ -215,8 +221,31 @@ class ArticleViewSet(
         return super().update(request, *args, **kwargs)
 
     def destroy(self, request, *args, **kwargs):
-        self._refuse_if_published(self.get_object())
-        return super().destroy(request, *args, **kwargs)
+        """Soft delete: only a draft, submitted or rejected article, which then
+        leaves every API list (the Django admin still shows and restores it)."""
+        article = self.get_object()
+        if article.status not in SOFT_DELETABLE:
+            raise ValidationError(
+                {
+                    'detail': 'Only a draft, submitted or rejected article can be '
+                    'deleted.'
+                }
+            )
+        with transaction.atomic():
+            before = audit.snapshot(article)
+            article.deleted_at = timezone.now()
+            article.deleted_by = request.user
+            article.save(update_fields=['deleted_at', 'deleted_by'])
+            audit.record(
+                request,
+                ActivityAction.DELETE,
+                article,
+                before,
+                {},
+                pk=article.pk,
+                repr_=audit.object_repr(article),
+            )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     def save_new(self, serializer):
         serializer.save(created_by=self.request.user)
