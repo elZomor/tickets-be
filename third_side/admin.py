@@ -127,9 +127,37 @@ class CategoryAdmin(JsonFieldsAdmin):
     prepopulated_fields = {'slug': ('name',)}
 
 
+class DeletedFilter(admin.SimpleListFilter):
+    """Soft-deleted rows (deleted from the FE Admin)."""
+
+    title = 'deleted'
+    parameter_name = 'deleted'
+
+    def lookups(self, request, model_admin):
+        return (('no', 'Not deleted'), ('yes', 'Deleted'))
+
+    def queryset(self, request, queryset):
+        if self.value() == 'yes':
+            return queryset.filter(deleted_at__isnull=False)
+        if self.value() == 'no':
+            return queryset.filter(deleted_at__isnull=True)
+        return queryset
+
+
+@admin.action(description='Restore the selected deleted rows')
+def restore_deleted(modeladmin, request, queryset):
+    count = queryset.filter(deleted_at__isnull=False).update(
+        deleted_at=None, deleted_by=None
+    )
+    modeladmin.message_user(request, f'{count} restored.')
+
+
 @admin.register(Critic)
 class CriticAdmin(JsonFieldsAdmin):
-    list_display = ('name',)
+    list_display = ('name', 'user', 'deleted_at')
+    list_filter = (DeletedFilter,)
+    readonly_fields = ('deleted_at', 'deleted_by')
+    actions = [restore_deleted]
 
 
 @admin.register(Article)
@@ -142,12 +170,22 @@ class ArticleAdmin(admin.ModelAdmin):
         'status',
         'is_hidden',
         'published_at',
+        'deleted_at',
     )
     list_editable = ('editor',)
-    list_filter = ('status', 'category', 'editor', 'is_hidden', 'original_language')
+    list_filter = (
+        DeletedFilter,
+        'status',
+        'category',
+        'editor',
+        'is_hidden',
+        'original_language',
+    )
     prepopulated_fields = {'slug': ('title',)}
     inlines = [ArticleTranslationInline]
     filter_horizontal = ('tags',)
+    readonly_fields = ('deleted_at', 'deleted_by')
+    actions = [restore_deleted]
 
 
 @admin.register(Rating)

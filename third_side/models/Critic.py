@@ -21,6 +21,16 @@ class Critic(models.Model):
     bio_i18n = models.JSONField(default=dict, blank=True)
     # URL segment per locale (the writer's page lives at /<locale>/writers/<slug>).
     slug_i18n = models.JSONField(default=dict, blank=True)
+    # Soft delete: gone from the API and the FE Admin, kept (and restorable)
+    # in the Django admin. Only for a writer with no live articles.
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(
+        'third_side.ThirdSideUser',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='+',
+    )
     main_category = models.ForeignKey(
         'third_side.Category',
         on_delete=models.SET_NULL,

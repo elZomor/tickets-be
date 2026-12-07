@@ -131,7 +131,8 @@ class ActivityLogTests(APITestCase):
         row = ActivityLog.objects.get(action='delete')
         self.assertEqual((row.object_id, row.object_repr), (pk, 'Hello'))
         self.assertEqual(row.changes['title.en'], {'before': 'Hello', 'after': None})
-        self.assertFalse(Article.objects.filter(pk=pk).exists())
+        # Soft delete: the row stays, for the Django admin.
+        self.assertIsNotNone(Article.objects.get(pk=pk).deleted_at)
 
     def test_festival_post_media_is_compared_by_content_not_row_id(self):
         body = {
@@ -155,7 +156,9 @@ class ActivityLogTests(APITestCase):
             {'name_i18n': {'en': 'Dance'}, 'slug': 'dance'},
             format='json',
         )
-        self.client.post('/third_side/critics', {'name': 'New'}, format='json')
+        self.client.post(
+            '/third_side/critics', {'name_i18n': {'en': 'New'}}, format='json'
+        )
         kinds = set(ActivityLog.objects.values_list('object_type', flat=True))
         self.assertEqual(kinds, {'category', 'critic'})
 
@@ -208,7 +211,9 @@ class ActivityLogTests(APITestCase):
     def test_list_filters_and_detail(self):
         pk = self.create_article()
         self.client.force_authenticate(self.other)
-        self.client.post('/third_side/critics', {'name': 'New'}, format='json')
+        self.client.post(
+            '/third_side/critics', {'name_i18n': {'en': 'New'}}, format='json'
+        )
         listing = self.client.get(LOG).data
         self.assertEqual(listing['count'], 2)
         self.assertEqual(listing['results'][0]['object_type'], 'critic')

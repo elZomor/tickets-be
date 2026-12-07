@@ -157,7 +157,15 @@ class FollowsView(GenericAPIView):
         for target_type, model in TARGET_MODELS.items():
             ids = {f.target_id for f in follows if f.target_type == target_type}
             for target in model.objects.filter(pk__in=ids):
-                targets[(target_type, target.pk)] = target
+                if getattr(target, 'deleted_at', None) is None:
+                    targets[(target_type, target.pk)] = target
+        # A deleted writer drops out of the list.
+        follows = [
+            f
+            for f in follows
+            if f.target_type != FollowTarget.CRITIC
+            or (f.target_type, f.target_id) in targets
+        ]
         targets[(FollowTarget.LAB, LAB_SECTION.pk)] = LAB_SECTION
         lang = clean_locale(request.query_params.get('lang'))
         data = FollowSerializer(
@@ -189,7 +197,7 @@ class FollowView(APIView):
 
     def put(self, request, target_type, target_ref):
         target = find_target(target_type, target_ref)
-        if target is None:
+        if target is None or getattr(target, 'deleted_at', None) is not None:
             return Response({'detail': 'Unknown target'}, status=404)
         _, created = Follow.objects.get_or_create(
             user=request.user, target_type=target_type, target_id=target.pk

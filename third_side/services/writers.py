@@ -30,9 +30,12 @@ def writer_status(user):
         return NONE
     if user.is_superuser or user.groups.exists():
         return WriterRequestStatus.APPROVED.value
-    if Critic.objects.filter(user=user).exists():
+    critic = Critic.objects.filter(user=user).first()
+    if critic and critic.deleted_at is None:
         return WriterRequestStatus.APPROVED.value
     request = latest_request(user)
+    if critic and (request is None or request.created_at < critic.deleted_at):
+        return NONE  # removed from the writers: may ask again
     return request.status if request else NONE
 
 
@@ -40,6 +43,10 @@ def writer_for(user):
     """The Critic profile a writer's articles are filed under."""
     critic = Critic.objects.filter(user=user).first()
     if critic:
+        if critic.deleted_at is not None:  # back from a soft delete
+            critic.deleted_at = None
+            critic.deleted_by = None
+            critic.save(update_fields=['deleted_at', 'deleted_by'])
         return critic
     name = user.display_name
     critic = Critic.objects.create(user=user, name=name)

@@ -275,6 +275,28 @@ class PublisherTests(RoleTestCase):
         response = self.client.delete(f'/third_side/articles/{draft.pk}')
         self.assertEqual(response.status_code, 204)
 
+    def test_delete_is_soft_and_only_for_unfinished_articles(self):
+        self.as_('Publisher')
+        for status in ('DRAFT', 'SUBMITTED', 'REJECTED'):
+            article = self.article(status, author='Writer', slug=status.lower())
+            response = self.client.delete(f'/third_side/articles/{article.pk}')
+            self.assertEqual(response.status_code, 204, status)
+            article.refresh_from_db()  # kept, for the Django admin
+            self.assertIsNotNone(article.deleted_at)
+            self.assertEqual(article.deleted_by, self.users['Publisher'])
+            # Gone from the API: list, doc, edits.
+            self.assertEqual(
+                self.client.get(f'/third_side/articles/{article.pk}/doc').status_code,
+                404,
+            )
+        self.assertEqual(self.client.get('/third_side/articles').data['count'], 0)
+
+        review = self.article(ArticleStatus.UNDER_REVIEW, author='Writer', slug='rev')
+        response = self.client.delete(f'/third_side/articles/{review.pk}')
+        self.assertEqual(response.status_code, 400)
+        review.refresh_from_db()
+        self.assertIsNone(review.deleted_at)
+
 
 class ModeratorTests(RoleTestCase):
     def test_moderates_reports_and_comments_but_not_articles(self):

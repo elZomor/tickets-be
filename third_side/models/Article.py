@@ -43,6 +43,14 @@ PUBLISH_STATUSES = (
 )
 
 
+# Statuses an editor may delete (softly, see Article.deleted_at).
+SOFT_DELETABLE = (
+    ArticleStatus.DRAFT,
+    ArticleStatus.SUBMITTED,
+    ArticleStatus.REJECTED,
+)
+
+
 def live_q(prefix=''):
     """Articles readers can see: published, or scheduled and now due.
 
@@ -88,6 +96,16 @@ class Article(models.Model):
         related_name='third_side_articles',
     )
     is_hidden = models.BooleanField(default=False)
+    # Soft delete (draft / submitted / rejected only): gone from the API and
+    # the FE Admin, kept in the Django admin, where it can be restored.
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(
+        to='third_side.ThirdSideUser',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='+',
+    )
     # SEO: keep out of search engines / point search engines at another URL.
     noindex = models.BooleanField(default=False)
     canonical_url = models.URLField(max_length=1000, blank=True, default='')
