@@ -7,7 +7,6 @@ from third_side.models import (
     Article,
     Category,
     Critic,
-    NavGroup,
     Notification,
     ThirdSideUser,
     WriterRequest,
@@ -28,12 +27,14 @@ class WriterRequestTests(APITestCase):
     @classmethod
     def setUpTestData(cls):
         sync_roles()
-        cls.visual = NavGroup.objects.create(slug='visual', label={'en': 'Visual'})
-        cls.written = NavGroup.objects.create(slug='written', label={'en': 'Written'})
-        cls.cinema = Category.objects.create(
-            name='Cinema', slug='cinema', group=cls.visual
+        # Writer groups are fixed (services/writers.WRITER_GROUPS), not
+        # NavGroups: production has none.
+        cls.cinema = Category.objects.create(name='Cinema', slug='cinema')
+        Category.objects.create(name='Poetry', slug='poetry')
+        # Live Literature has an Arabic slug; it matches by its English URL slug.
+        cls.literature = Category.objects.create(
+            name='Literature', slug='الأدب', url_slug={'en': 'literature'}
         )
-        Category.objects.create(name='Poetry', slug='poetry', group=cls.written)
         cls.reader = ThirdSideUser.objects.create_user(
             'r@example.com', 'pw-12345678', name='Mona', email_verified=True
         )
@@ -80,19 +81,34 @@ class WriterRequestTests(APITestCase):
         row = WriterRequest.objects.get(user=self.reader)
         self.assertIsNone(row.category)
         self.assertEqual(row.other_major, 'Dance criticism')
-        self.assertEqual(row.group, self.visual)
+        self.assertEqual(row.group, 'visual')
 
     def test_validation(self):
         self.client.force_authenticate(self.reader)
         for bad in (
             {'bio': 'short'},
             {'group_slug': 'nope'},
-            {'category_slug': 'poetry'},  # not in the visual group
+            {'category_slug': 'poetry'},  # not a writer-group category
+            {'category_slug': 'الأدب'},  # written, not visual
             {'category_slug': None},  # neither category nor other
             {'other_major': 'Both'},  # both
         ):
             self.assertEqual(self.ask(**bad).status_code, 400, bad)
         self.assertFalse(WriterRequest.objects.exists())
+
+    def test_request_matches_category_by_english_url_slug(self):
+        self.client.force_authenticate(self.reader)
+        response = self.client.post(
+            '/third_side/writer-request?lang=ar',
+            {'bio': BIO, 'group_slug': 'written', 'category_slug': 'الأدب'},
+            format='json',
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        body = response.data['request']
+        self.assertEqual(body['group_slug'], 'written')
+        self.assertEqual(body['group_name'], 'فنون كتابية')
+        row = WriterRequest.objects.get(user=self.reader)
+        self.assertEqual(row.category, self.literature)
 
     def test_unverified_cannot_ask(self):
         reader = ThirdSideUser.objects.create_user('u@example.com', 'pw-12345678')

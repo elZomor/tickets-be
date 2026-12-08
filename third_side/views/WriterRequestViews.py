@@ -14,7 +14,7 @@ from rest_framework.viewsets import GenericViewSet
 
 from third_side.auth import ThirdSideJWTAuthentication
 from third_side.i18n import clean_locale, localize
-from third_side.models import Category, NavGroup, WriterRequest
+from third_side.models import WriterRequest
 from third_side.models.WriterRequest import WriterRequestStatus
 from third_side.permissions import EmailVerified, RequirePerm, model_perms
 from third_side.services import writers
@@ -44,8 +44,8 @@ class WriterRequestCreateSerializer(serializers.Serializer):
         return value
 
     def validate(self, data):
-        group = NavGroup.objects.filter(slug=data['group_slug']).first()
-        if group is None:
+        group = data['group_slug']
+        if group not in writers.WRITER_GROUPS:
             raise serializers.ValidationError({'group_slug': 'Unknown group'})
         category_slug = data.get('category_slug') or ''
         other = (data.get('other_major') or '').strip()
@@ -55,7 +55,9 @@ class WriterRequestCreateSerializer(serializers.Serializer):
             )
         category = None
         if category_slug:
-            category = Category.objects.filter(slug=category_slug, group=group).first()
+            category = (
+                writers.group_categories(group).filter(slug=category_slug).first()
+            )
             if category is None:
                 raise serializers.ValidationError({'category_slug': 'Unknown category'})
         return {
@@ -73,7 +75,7 @@ def _lang(request):
 class WriterRequestSerializer(serializers.ModelSerializer):
     """The reader's own request."""
 
-    group_slug = serializers.CharField(source='group.slug', default=None)
+    group_slug = serializers.CharField(source='group', default=None)
     group_name = serializers.SerializerMethodField()
     category_slug = serializers.CharField(source='category.slug', default=None)
     category_name = serializers.SerializerMethodField()
@@ -95,10 +97,10 @@ class WriterRequestSerializer(serializers.ModelSerializer):
         ]
 
     def get_group_name(self, obj) -> str:
-        group = obj.group
+        group = writers.WRITER_GROUPS.get(obj.group)
         if group is None:
-            return ''
-        return localize(group.label, _lang(self.context.get('request')), group.slug)
+            return obj.group or ''
+        return localize(group['label'], _lang(self.context.get('request')), obj.group)
 
     def get_category_name(self, obj) -> str:
         category = obj.category
@@ -214,9 +216,7 @@ class WriterRequestViewSet(
 
     def get_queryset(self):
         queryset = (
-            WriterRequest.objects.select_related(
-                'user', 'group', 'category', 'reviewed_by'
-            )
+            WriterRequest.objects.select_related('user', 'category', 'reviewed_by')
             .annotate(
                 previous=Count(
                     'user__writer_requests',
