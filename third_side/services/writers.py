@@ -6,19 +6,43 @@ request.
 """
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from third_side.i18n import LOCALE_CHOICES, slugify_name
-from third_side.models import Critic, WriterRequest
+from third_side.models import Category, Critic, WriterRequest
 from third_side.models.WriterRequest import WriterRequestStatus
 
 NONE = 'none'
+
+# The main categories a reader picks from when asking to join (and on the
+# submit page). Fixed, not the BE nav groups: the FE duplicates this list as
+# SUBMIT_GROUPS in app/[locale]/[category]/page.tsx. A member matches a
+# Category by slug or English URL slug (live Literature has an Arabic slug).
+WRITER_GROUPS = {
+    'visual': {
+        'label': {'ar': 'فنون مرئية', 'en': 'Visual Arts'},
+        'members': ('theater', 'cinema'),
+    },
+    'written': {
+        'label': {'ar': 'فنون كتابية', 'en': 'Written Arts'},
+        'members': ('literature',),
+    },
+}
+
+
+def group_categories(group):
+    """Categories offered under a writer group (empty for an unknown one)."""
+    members = WRITER_GROUPS.get(group, {}).get('members', ())
+    if not members:
+        return Category.objects.none()
+    return Category.objects.filter(Q(slug__in=members) | Q(url_slug__en__in=members))
 
 
 def latest_request(user):
     return (
         WriterRequest.objects.filter(user=user)
-        .select_related('group', 'category')
+        .select_related('category')
         .order_by('-created_at', '-id')
         .first()
     )

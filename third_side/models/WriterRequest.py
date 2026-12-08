@@ -19,14 +19,10 @@ class WriterRequest(models.Model):
         related_name='writer_requests',
     )
     bio = models.TextField()
-    # First major: a group and either one of its categories or free text.
-    group = models.ForeignKey(
-        'third_side.NavGroup',
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name='+',
-    )
+    # First major: a writer group (services/writers.WRITER_GROUPS, the FE's
+    # fixed main categories, not NavGroups) and either one of its categories or
+    # free text.
+    group = models.CharField(max_length=20, blank=True, default='')
     category = models.ForeignKey(
         'third_side.Category',
         on_delete=models.SET_NULL,
